@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from urllib.parse import parse_qs
 
-from common import json_safe, response
+from common import json_safe, require_automation_key, response
 
 try:
     import boto3
@@ -31,6 +31,7 @@ def _query_params(event):
 
 def lambda_handler(event, _context):
     try:
+        require_automation_key(event)
         params = _query_params(event)
         account_id = params.get("account_id", "").strip()
         if not account_id:
@@ -60,5 +61,7 @@ def lambda_handler(event, _context):
                 "items": json_safe(queued_items),
             },
         )
+    except PermissionError as exc:
+        return response(401, {"provider": "x", "status": "unauthorized", "error": str(exc)})
     except Exception as exc:
         return response(502, {"provider": "x", "status": "queue_list_failed", "error": str(exc)})

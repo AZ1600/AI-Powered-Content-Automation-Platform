@@ -1,11 +1,24 @@
-"""Starts X OAuth for one managed account."""
+"""Starts X OAuth for one managed account.
+
+Requires the automation key. Without it, anyone who knows the public API address
+could connect their own X account in place of a managed one.
+"""
 
 from __future__ import annotations
 
+import json
 import os
-from urllib.parse import parse_qs
 
-from common import build_authorize_url, build_s256_pair, redirect, response, ttl_epoch, utc_now, random_token
+from common import (
+    ACCOUNT_IDS,
+    build_authorize_url,
+    build_s256_pair,
+    random_token,
+    require_automation_key,
+    response,
+    ttl_epoch,
+    utc_now,
+)
 
 try:
     import boto3
@@ -13,32 +26,28 @@ except ImportError:  # pragma: no cover
     boto3 = None
 
 
-def _query_params(event):
-    if event.get("queryStringParameters"):
-        return event["queryStringParameters"]
-    raw = event.get("rawQueryString", "")
-    parsed = parse_qs(raw)
-    return {key: values[0] for key, values in parsed.items()}
-
-
 def lambda_handler(event, _context):
-    account_id = _query_params(event).get("account_id", "account1").strip() or "account1"
-    state = random_token(18)
-    code_verifier, code_challenge = build_s256_pair()
+    try:
+        require_automation_key(event)
+        account_id = str(json.loads(event.get("body") or "{}").get("account_id", "")).strip()
+        if account_id not in ACCOUNT_IDS:
+            return response(400, {"provider": "x", "error": "Unsupported account_id"})
 
-    if boto3 is None:
-        return response(500, {"error": "boto3 unavailable"})
-
-    table = boto3.resource("dynamodb").Table(os.environ["X_STATE_TABLE_NAME"])
-    table.put_item(
-        Item={
-            "PK": f"STATE#{state}",
-            "SK": "X",
-            "account_id": account_id,
-            "code_verifier": code_verifier,
-            "created_at": utc_now(),
-            "expires_at": ttl_epoch(1),
-        }
-    )
-
-    return redirect(build_authorize_url(state, code_challenge))
+        state = random_token(18)
+        code_verifier, code_challenge = build_s256_pair()
+        table = boto3.resource("dynamodb").Table(os.environ["X_STATE_TABLE_NAME"])
+        table.put_item(
+            Item={
+                "PK": f"STATE#{state}",
+                "SK": "X",
+                "account_id": account_id,
+                "code_verifier": code_verifier,
+                "created_at": utc_now(),
+                "expires_at": ttl_epoch(1),
+            }
+        )
+        return response(200, {"provider": "x", "authorize_url": build_authorize_url(state, code_challenge)})
+    except PermissionError as exc:
+        return response(401, {"provider": "x", "status": "unauthorized", "error": str(exc)})
+    except json.JSONDecodeError:
+        return response(400, {"provider": "x", "error": "Request body must be JSON"})

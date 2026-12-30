@@ -60,6 +60,7 @@ def test_manual_publish_without_approval_fails_closed():
 def test_manual_publish_explicit_true_can_reach_mocked_publisher():
     with (
         patch.object(x_publisher, "require_automation_key"),
+        patch.object(x_publisher, "_reserve_spend"),
         patch.object(x_publisher, "_get_publish_tokens", return_value={"access_token": "fake-token"}),
         patch.object(x_publisher, "_publish_post", return_value={"data": {"id": "offline-post"}}) as publish,
     ):

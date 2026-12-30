@@ -66,9 +66,7 @@ Pinned post option:
 
 ### account2
 
-- 09:30
 - 12:30
-- 15:30
 - 18:30
 - 21:30
 
