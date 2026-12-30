@@ -5,7 +5,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from uuid import uuid4
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -15,14 +17,36 @@ from common import require_automation_key, response, utc_now
 
 try:
     import boto3
-    from boto3.dynamodb.conditions import Key
+    from boto3.dynamodb.conditions import Attr, Key
 except ImportError:  # pragma: no cover
     boto3 = None
+    Attr = None
     Key = None
 
 RETRY_COOLDOWN_MINUTES = 10
 MAX_RETRY_COUNT = 3
 POST_RETENTION_DAYS = 180
+
+# X API prices in thousandths of a US dollar, as of December 2026.
+POST_COST = 15
+POST_WITH_LINK_COST = 200
+# X turns bare domains such as example.com into links and charges the link price.
+LINK_PATTERN = re.compile(r"https?://|\b[a-z0-9-]+\.[a-z]{2,}\b", re.IGNORECASE)
+# X refused these requests before creating a post, so trying again is safe.
+# Other server errors are left out because the post may exist.
+RETRYABLE_STATUS_CODES = {401, 402, 429, 503}
+
+
+class PublishError(RuntimeError):
+    """X refused a request."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class DailyLimitReached(RuntimeError):
+    """Publishing would go over the daily spending limit."""
 
 
 def _connections_table():
@@ -108,6 +132,44 @@ def _update_post_item(account_id: str, post_id: str, updates: dict) -> None:
     table.put_item(Item=item)
 
 
+def _reserve_spend(text: str) -> None:
+    """Count the cost of a post against today's limit before sending it."""
+    cost = POST_WITH_LINK_COST if LINK_PATTERN.search(text) else POST_COST
+    limit = int(Decimal(os.environ["DAILY_SPEND_LIMIT_USD"]) * 1000)
+    table = _posts_table()
+    if table is None:
+        raise RuntimeError("DynamoDB unavailable")
+    today = datetime.now(timezone.utc).date().isoformat()
+    if cost > limit:
+        raise DailyLimitReached("This post costs more than the daily spending limit")
+    try:
+        table.update_item(
+            Key={"PK": "SPEND", "SK": f"DAY#{today}"},
+            UpdateExpression="SET spent = if_not_exists(spent, :zero) + :cost, expires_at = :expires",
+            ConditionExpression=Attr("spent").not_exists() | Attr("spent").lte(limit - cost),
+            ExpressionAttributeValues={":zero": 0, ":cost": cost, ":expires": _expiry_epoch(POST_RETENTION_DAYS)},
+        )
+    except table.meta.client.exceptions.ConditionalCheckFailedException as exc:
+        raise DailyLimitReached("Daily spending limit reached") from exc
+
+
+def _claim_post(item: dict) -> bool:
+    """Record this attempt. Returns False when another run started first."""
+    table = _posts_table()
+    previous = item.get("last_attempt_at")
+    unchanged = Attr("last_attempt_at").eq(previous) if previous else Attr("last_attempt_at").not_exists()
+    try:
+        table.update_item(
+            Key={"PK": item["PK"], "SK": item["SK"]},
+            UpdateExpression="SET last_attempt_at = :now",
+            ConditionExpression=Attr("status").eq(item["status"]) & unchanged,
+            ExpressionAttributeValues={":now": datetime.now(timezone.utc).isoformat()},
+        )
+    except table.meta.client.exceptions.ConditionalCheckFailedException:
+        return False
+    return True
+
+
 def _connection_secret_name(account_id: str) -> str:
     table = _connections_table()
     if table is None:
@@ -191,7 +253,7 @@ def _refresh_access_token(account_id: str, refresh_token: str) -> dict:
                 }
             )
         )
-        raise RuntimeError(f"X refresh failed: {exc.code} {error_body}") from exc
+        raise PublishError(f"X refresh failed: {exc.code} {error_body}", exc.code) from exc
 
     refreshed_payload = _with_token_metadata(refreshed)
     if "refresh_token" not in refreshed_payload:
@@ -293,7 +355,9 @@ def _upload_image(access_token: str, media_key: str, media_type: str) -> str:
         with urlopen(request, timeout=30) as handle:
             media_id = json.loads(handle.read().decode("utf-8")).get("data", {}).get("id", "")
     except HTTPError as exc:
-        raise RuntimeError(f"X image upload failed: {exc.code} {exc.read().decode('utf-8', errors='replace')}") from exc
+        raise PublishError(
+            f"X image upload failed: {exc.code} {exc.read().decode('utf-8', errors='replace')}", exc.code
+        ) from exc
     if not media_id:
         raise RuntimeError("X image upload did not return a media ID")
     return media_id
@@ -332,12 +396,11 @@ def _publish_post(access_token: str, text: str, reply_to: str = "", media_key: s
                 }
             )
         )
-        raise RuntimeError(f"X publish failed: {exc.code} {error_body}") from exc
+        raise PublishError(f"X publish failed: {exc.code} {error_body}", exc.code) from exc
 
 
 def _should_queue(exc: Exception) -> bool:
-    message = str(exc)
-    return "CreditsDepleted" in message or "402" in message
+    return isinstance(exc, PublishError) and exc.status_code == 402
 
 
 def _retry_block_reason(post: dict) -> str:
@@ -352,6 +415,20 @@ def _retry_block_reason(post: dict) -> str:
     if datetime.now(timezone.utc) < cooldown_until:
         return f"Retry cooldown active until {cooldown_until.isoformat(timespec='seconds')}"
     return ""
+
+
+def _publish_with_refresh(account_id: str, text: str, reply_to: str, media_key: str, media_type: str) -> dict:
+    """Publish, refreshing the access token once if X rejects it."""
+    tokens = _get_publish_tokens(account_id)
+    if not tokens.get("access_token"):
+        raise RuntimeError(f"No access token saved for {account_id}")
+    try:
+        return _publish_post(tokens["access_token"], text, reply_to, media_key, media_type)
+    except PublishError as exc:
+        if exc.status_code != 401 or not tokens.get("refresh_token"):
+            raise
+    tokens = _get_publish_tokens(account_id, force_refresh=True)
+    return _publish_post(tokens["access_token"], text, reply_to, media_key, media_type)
 
 
 def publish_queued_post(account_id: str, post_id: str, approved: bool) -> dict:
@@ -400,79 +477,41 @@ def publish_queued_post(account_id: str, post_id: str, approved: bool) -> dict:
             "status": "duplicate_blocked",
         }
 
-    _update_post_item(account_id, post_id, {"last_attempt_at": utc_now()})
-    tokens = _get_publish_tokens(account_id)
-    access_token = tokens.get("access_token", "")
-    if not access_token:
-        raise RuntimeError(f"No access token saved for {account_id}")
+    if item.get("status") not in {"queued", "failed"}:
+        return {"provider": "x", "account_id": account_id, "post_id": post_id, "status": "not_publishable"}
+    if not _claim_post(item):
+        return {"provider": "x", "account_id": account_id, "post_id": post_id, "status": "already_in_progress"}
 
     try:
-        publish_result = _publish_post(access_token, str(item.get("text", "")), str(item.get("reply_to", "")), str(item.get("media_key", "")), str(item.get("media_type", "")))
-        tweet_id = publish_result.get("data", {}).get("id", "")
-        print(
-            json.dumps(
-                {
-                    "event": "x_publish_success",
-                    "account_id": account_id,
-                    "post_id": post_id,
-                    "tweet_id": tweet_id,
-                }
-            )
-        )
-        _update_post_item(
+        _reserve_spend(str(item.get("text", "")))
+        publish_result = _publish_with_refresh(
             account_id,
-            post_id,
-            {
-                "status": "published",
-                "published_at": utc_now(),
-                "tweet_id": tweet_id,
-                "last_error": "",
-            },
+            str(item.get("text", "")),
+            str(item.get("reply_to", "")),
+            str(item.get("media_key", "")),
+            str(item.get("media_type", "")),
         )
+    except DailyLimitReached as exc:
+        # The post stays in the queue and does not use up a retry.
         return {
             "provider": "x",
             "account_id": account_id,
             "post_id": post_id,
-            "status": "published",
-            "published_at": utc_now(),
-            "result": publish_result,
+            "status": "daily_limit_reached",
+            "detail": str(exc),
         }
     except Exception as exc:
-        if "401" in str(exc) and tokens.get("refresh_token"):
-            tokens = _get_publish_tokens(account_id, force_refresh=True)
-            access_token = tokens.get("access_token", "")
-            if access_token:
-                try:
-                    publish_result = _publish_post(access_token, str(item.get("text", "")), str(item.get("reply_to", "")), str(item.get("media_key", "")), str(item.get("media_type", "")))
-                    tweet_id = publish_result.get("data", {}).get("id", "")
-                    _update_post_item(
-                        account_id,
-                        post_id,
-                        {
-                            "status": "published",
-                            "published_at": utc_now(),
-                            "tweet_id": tweet_id,
-                            "last_error": "",
-                        },
-                    )
-                    return {
-                        "provider": "x",
-                        "account_id": account_id,
-                        "post_id": post_id,
-                        "status": "published",
-                        "published_at": utc_now(),
-                        "result": publish_result,
-                    }
-                except Exception as retry_exc:
-                    exc = retry_exc
-        updated_retry_count = int(item.get("retry_count", 0)) + 1
+        retry_count = int(item.get("retry_count", 0)) + 1
+        # After a timeout X may have created the post, so only clear refusals are retried.
+        retryable = isinstance(exc, PublishError) and exc.status_code in RETRYABLE_STATUS_CODES
         print(
             json.dumps(
                 {
                     "event": "x_publish_failed",
                     "account_id": account_id,
                     "post_id": post_id,
-                    "retry_count": updated_retry_count,
+                    "retry_count": retry_count,
+                    "retryable": retryable,
                     "error": str(exc),
                 }
             )
@@ -480,21 +519,34 @@ def publish_queued_post(account_id: str, post_id: str, approved: bool) -> dict:
         _update_post_item(
             account_id,
             post_id,
-            {
-                "status": "failed",
-                "last_error": str(exc),
-                "last_attempt_at": utc_now(),
-                "retry_count": updated_retry_count,
-            },
+            {"status": "failed", "last_error": str(exc), "retry_count": retry_count, "retryable": retryable},
         )
         return {
             "provider": "x",
             "account_id": account_id,
             "post_id": post_id,
             "status": "failed",
-            "retry_count": updated_retry_count,
+            "retry_count": retry_count,
+            "retryable": retryable,
             "error": str(exc),
         }
+
+    tweet_id = publish_result.get("data", {}).get("id", "")
+    published_at = utc_now()
+    print(json.dumps({"event": "x_publish_success", "account_id": account_id, "post_id": post_id, "tweet_id": tweet_id}))
+    _update_post_item(
+        account_id,
+        post_id,
+        {"status": "published", "published_at": published_at, "tweet_id": tweet_id, "last_error": ""},
+    )
+    return {
+        "provider": "x",
+        "account_id": account_id,
+        "post_id": post_id,
+        "status": "published",
+        "published_at": published_at,
+        "result": publish_result,
+    }
 
 
 def lambda_handler(event, _context):
@@ -557,14 +609,9 @@ def lambda_handler(event, _context):
         if not approved:
             return response(400, {"provider": "x", "error": "Live publish requires approved=true"})
 
-        tokens = _get_publish_tokens(account_id)
-        access_token = tokens.get("access_token", "")
-        if not access_token:
-            return response(400, {"provider": "x", "error": f"No access token saved for {account_id}"})
-
         try:
-            publish_result = _publish_post(access_token, text, reply_to, media_key, media_type)
-            tweet_id = publish_result.get("data", {}).get("id", "")
+            _reserve_spend(text)
+            publish_result = _publish_with_refresh(account_id, text, reply_to, media_key, media_type)
             return response(
                 200,
                 {
@@ -572,31 +619,13 @@ def lambda_handler(event, _context):
                     "account_id": account_id,
                     "status": "posted",
                     "posted_at": utc_now(),
-                    "tweet_id": tweet_id,
+                    "tweet_id": publish_result.get("data", {}).get("id", ""),
                     "result": publish_result,
                 },
             )
+        except DailyLimitReached as exc:
+            return response(429, {"provider": "x", "status": "daily_limit_reached", "error": str(exc)})
         except Exception as exc:
-            if "401" in str(exc) and tokens.get("refresh_token"):
-                tokens = _get_publish_tokens(account_id, force_refresh=True)
-                access_token = tokens.get("access_token", "")
-                if access_token:
-                    try:
-                        publish_result = _publish_post(access_token, text, reply_to, media_key, media_type)
-                        tweet_id = publish_result.get("data", {}).get("id", "")
-                        return response(
-                            200,
-                            {
-                                "provider": "x",
-                                "account_id": account_id,
-                                "status": "posted",
-                                "posted_at": utc_now(),
-                                "tweet_id": tweet_id,
-                                "result": publish_result,
-                            },
-                        )
-                    except Exception as retry_exc:
-                        exc = retry_exc
             if _should_queue(exc):
                 queued_item = _queue_post(
                     account_id,
@@ -607,6 +636,8 @@ def lambda_handler(event, _context):
                     publish_mode="manual",
                     auto_approved=False,
                     approval_source="",
+                    media_key=media_key,
+                    media_type=media_type,
                 )
                 return response(
                     200,
@@ -614,7 +645,7 @@ def lambda_handler(event, _context):
                         "provider": "x",
                         "account_id": account_id,
                         "status": "queued",
-                        "queued_at": queued_item["queued_at"],
+                        "queued_at": queued_item.get("queued_at", ""),
                         "post_id": queued_item["post_id"],
                         "reason": "credits_depleted",
                         "detail": str(exc),

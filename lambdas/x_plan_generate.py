@@ -5,12 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from common import response, utc_now
-
-ACCOUNT_WINDOWS = {
-    "account1": ["08:30", "11:30", "14:30", "17:30", "20:30"],
-    "account2": ["09:30", "12:30", "15:30", "18:30", "21:30"],
-}
+from common import ACCOUNT_SLOTS, response, utc_now
 
 ACCOUNT_BLUEPRINTS = {
     "account1": {
@@ -53,7 +48,7 @@ def _date_theme(plan_date: str) -> str:
 
 def _build_plan(account_id: str, plan_date: str) -> dict:
     blueprint = ACCOUNT_BLUEPRINTS[account_id]
-    windows = ACCOUNT_WINDOWS[account_id]
+    windows = ACCOUNT_SLOTS[account_id]
     posts = []
     for slot, template in zip(windows, blueprint["templates"]):
         post_type, text = template

@@ -9,6 +9,16 @@ Parameters:
     Description: Public API base URL used for the X OAuth callback after the initial deployment.
   XClientId:
     Type: String
+  DailySpendLimitUsd:
+    Type: Number
+    Default: 0.5
+    MinValue: 0
+    Description: Most the platform may spend on X posts in one UTC day. A post costs 0.015, or 0.20 with a link.
+  PausedAccounts:
+    Type: String
+    Default: account1
+    AllowedValues: [none, account1, account2, "account1,account2"]
+    Description: Accounts that publish nothing on schedule. account1 is manga and account2 is anime.
   XAuthorizeUrl:
     Type: String
     Default: https://x.com/i/oauth2/authorize
@@ -36,6 +46,8 @@ Globals:
         X_POSTS_TABLE_NAME: !Ref XPostsTable
         X_PLANS_TABLE_NAME: !Ref XPlansTable
         X_MEDIA_BUCKET_NAME: !Ref XMediaBucket
+        DAILY_SPEND_LIMIT_USD: !Ref DailySpendLimitUsd
+        PAUSED_ACCOUNTS: !Ref PausedAccounts
         SECRETS_PREFIX: !Sub "${AWS::StackName}/social/x"
 
 Resources:
@@ -170,6 +182,10 @@ Resources:
       CodeUri: ../lambdas
       Handler: x_oauth_start.lambda_handler
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
         - DynamoDBCrudPolicy:
             TableName: !Ref XStateTable
       Events:
@@ -178,7 +194,7 @@ Resources:
           Properties:
             ApiId: !Ref XApi
             Path: /oauth/x/start
-            Method: GET
+            Method: POST
 
   XOAuthCallbackFunction:
     Type: AWS::Serverless::Function
@@ -196,7 +212,7 @@ Resources:
                 - secretsmanager:GetSecretValue
                 - secretsmanager:CreateSecret
                 - secretsmanager:PutSecretValue
-              Resource: "*"
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/social/x/*"
       Events:
         CallbackXAuth:
           Type: HttpApi
@@ -220,7 +236,7 @@ Resources:
               Action:
                 - secretsmanager:GetSecretValue
                 - secretsmanager:PutSecretValue
-              Resource: "*"
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/social/x/*"
         - DynamoDBReadPolicy:
             TableName: !Ref XConnectionsTable
         - DynamoDBCrudPolicy:
@@ -265,6 +281,10 @@ Resources:
       CodeUri: ../lambdas
       Handler: x_queue_list.lambda_handler
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
         - DynamoDBReadPolicy:
             TableName: !Ref XPostsTable
       Events:
@@ -310,11 +330,15 @@ Resources:
               Action:
                 - secretsmanager:GetSecretValue
                 - secretsmanager:PutSecretValue
-              Resource: "*"
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/social/x/*"
         - DynamoDBReadPolicy:
             TableName: !Ref XConnectionsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref XPostsTable
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${XMediaBucket.Arn}/uploads/*"
       Events:
         PublishQueuedPost:
           Type: HttpApi
@@ -323,12 +347,40 @@ Resources:
             Path: /x/queue/publish
             Method: POST
 
+  XQueueMediaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../lambdas
+      Handler: x_queue_media.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
+        - DynamoDBCrudPolicy:
+            TableName: !Ref XPostsTable
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${XMediaBucket.Arn}/uploads/*"
+      Events:
+        AttachQueuedPostMedia:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref XApi
+            Path: /x/queue/media
+            Method: POST
+
   XActivityListFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: ../lambdas
       Handler: x_activity_list.lambda_handler
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
         - DynamoDBReadPolicy:
             TableName: !Ref XPostsTable
       Events:
@@ -345,6 +397,12 @@ Resources:
       CodeUri: ../lambdas
       Handler: x_account_summary.lambda_handler
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
+        - DynamoDBReadPolicy:
+            TableName: !Ref XConnectionsTable
         - DynamoDBReadPolicy:
             TableName: !Ref XPostsTable
         - DynamoDBReadPolicy:
@@ -368,11 +426,15 @@ Resources:
               Action:
                 - secretsmanager:GetSecretValue
                 - secretsmanager:PutSecretValue
-              Resource: "*"
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AWS::StackName}/social/x/*"
         - DynamoDBReadPolicy:
             TableName: !Ref XConnectionsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref XPostsTable
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "${XMediaBucket.Arn}/uploads/*"
       Events:
         Account1Morning:
           Type: ScheduleV2
@@ -414,26 +476,10 @@ Resources:
             FlexibleTimeWindow:
               Mode: "OFF"
             Input: '{"account_id":"account1"}'
-        Account2Morning:
-          Type: ScheduleV2
-          Properties:
-            ScheduleExpression: cron(30 9 * * ? *)
-            ScheduleExpressionTimezone: Europe/London
-            FlexibleTimeWindow:
-              Mode: "OFF"
-            Input: '{"account_id":"account2"}'
         Account2Midday:
           Type: ScheduleV2
           Properties:
             ScheduleExpression: cron(30 12 * * ? *)
-            ScheduleExpressionTimezone: Europe/London
-            FlexibleTimeWindow:
-              Mode: "OFF"
-            Input: '{"account_id":"account2"}'
-        Account2Afternoon:
-          Type: ScheduleV2
-          Properties:
-            ScheduleExpression: cron(30 15 * * ? *)
             ScheduleExpressionTimezone: Europe/London
             FlexibleTimeWindow:
               Mode: "OFF"
@@ -494,6 +540,10 @@ Resources:
       CodeUri: ../lambdas
       Handler: x_plan_list.lambda_handler
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref AutomationApiKey
         - DynamoDBReadPolicy:
             TableName: !Ref XPlansTable
       Events:

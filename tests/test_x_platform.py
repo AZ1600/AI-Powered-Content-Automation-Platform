@@ -1,4 +1,10 @@
+import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lambdas"))
+
+from common import ACCOUNT_SLOTS  # noqa: E402
 
 
 def test_expected_files_exist():
@@ -16,6 +22,7 @@ def test_expected_files_exist():
         root / "lambdas" / "x_queue_remove.py",
         root / "lambdas" / "x_account_summary.py",
         root / "lambdas" / "x_queue_publish.py",
+        root / "lambdas" / "x_queue_media.py",
         root / "lambdas" / "x_activity_list.py",
         root / "lambdas" / "x_queue_scheduler.py",
         root / "lambdas" / "x_dashboard.py",
@@ -48,12 +55,19 @@ def test_template_defines_plans_and_queue_endpoints():
     assert "Path: /x/queue/remove" in template
     assert "Path: /x/summary" in template
     assert "Path: /x/queue/publish" in template
+    assert "Path: /x/queue/media" in template
     assert "Path: /x/activity" in template
     assert "Type: ScheduleV2" in template
     assert "ScheduleExpressionTimezone: Europe/London" in template
     assert "cron(30 8 * * ? *)" in template
     assert "cron(30 21 * * ? *)" in template
     assert "Path: /dashboard" in template
+
+
+def test_functions_can_only_reach_this_stacks_secrets():
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "templates" / "template.yaml").read_text()
+    assert 'Resource: "*"' not in template
 
 
 def test_template_uses_new_account_resources_and_retention_controls():
@@ -64,3 +78,16 @@ def test_template_uses_new_account_resources_and_retention_controls():
     assert "AttributeName: expires_at" in template
     assert "Tracing: PassThrough" in template
     assert "5w43vaieh0.execute-api" not in template
+
+
+def test_schedules_match_the_posting_times():
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "templates" / "template.yaml").read_text()
+    schedules = re.findall(
+        r"ScheduleExpression: cron\((\d+) (\d+) .*?Input: '\{\"account_id\":\"(\w+)\"\}'", template, re.DOTALL
+    )
+    found = {account: [] for account in ACCOUNT_SLOTS}
+    for minute, hour, account in schedules:
+        found[account].append(f"{int(hour):02}:{int(minute):02}")
+
+    assert found == ACCOUNT_SLOTS

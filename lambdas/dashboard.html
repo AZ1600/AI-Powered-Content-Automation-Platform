@@ -1,83 +1,493 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grand Line Control</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root { --ink:#102522; --muted:#58706c; --paper:#f5f1e7; --foam:#fffdf7; --sea:#007f7a; --deep:#004c50; --gold:#e7ad41; --coral:#d85546; --line:#d8d4c8; --shadow:0 24px 65px rgba(10,43,39,.14); }
-    * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:radial-gradient(circle at 7% 0%,#c8e9de 0,transparent 25rem),radial-gradient(circle at 90% 5%,#f3d991 0,transparent 24rem),var(--paper); font-family:Manrope, sans-serif; }
-    button,input,select,textarea { font:inherit; } button { cursor:pointer; } .shell { max-width:1440px; margin:auto; padding:24px; }
-    header { min-height:255px; position:relative; overflow:hidden; padding:38px; border-radius:30px; color:#fffdf7; background:linear-gradient(120deg,#003b42,#006f70 63%,#128c7f); box-shadow:var(--shadow); }
-    header:before,header:after { content:""; position:absolute; border:1px solid rgba(255,255,255,.22); border-radius:50%; } header:before { width:450px;height:450px;right:-165px;top:-240px; } header:after { width:270px;height:270px;right:90px;bottom:-190px; }
-    .eyebrow { margin:0 0 10px; font:500 11px/1 DM Mono,monospace; letter-spacing:.14em; text-transform:uppercase; color:#ffd981; }.title { margin:0; max-width:700px; font:800 clamp(2.4rem,7vw,5.4rem)/.87 Fraunces,serif; letter-spacing:-.06em; }.subtitle { position:relative; z-index:1; margin:18px 0 0; max-width:680px; color:#d4eeea; line-height:1.6; }
-    .header-meta { position:absolute; right:35px; bottom:30px; z-index:1; display:flex; gap:10px; align-items:center; font:500 11px DM Mono,monospace; color:#cbe9e2; }.pulse { width:9px;height:9px;border-radius:50%;background:#a8ed9b;box-shadow:0 0 0 5px rgba(168,237,155,.18); }
-    .toolbar { display:flex; justify-content:space-between; gap:14px; margin:20px 0; align-items:center; }.tabs { display:flex; flex-wrap:wrap; gap:8px; }.tab,.btn { border:1px solid var(--line); border-radius:99px; padding:10px 15px; color:var(--ink); background:rgba(255,253,247,.7); font-weight:800; font-size:13px; }.tab.active,.btn.primary { color:#fff; background:var(--deep); border-color:var(--deep); }.btn.primary:hover { background:var(--sea); }.btn.danger { color:#fff;background:var(--coral);border-color:var(--coral); }.btn:disabled { opacity:.45;cursor:not-allowed; }
-    .status { min-height:40px; padding:11px 14px; border-radius:12px; background:#e7f2e9; color:#205f3d; font:600 13px/1.4 Manrope,sans-serif; }.status.error { color:#8a2522;background:#fae3df; }.status.info { color:#005e69;background:#d9eff0; }
-    .panel { background:rgba(255,253,247,.86); border:1px solid rgba(216,212,200,.92); border-radius:22px; box-shadow:0 9px 28px rgba(30,51,45,.05); }.workspace { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,.7fr); gap:18px; }.main { min-width:0; }.side { display:grid; gap:18px; align-content:start; }.section { display:none; }.section.active { display:block; }.panel-head { display:flex;align-items:start;justify-content:space-between;gap:15px;padding:22px 22px 0; }.panel h2,.panel h3 { margin:0; font-family:Fraunces,serif; letter-spacing:-.035em; }.panel h2 { font-size:25px; }.panel h3 { font-size:20px; }.hint { margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5; }.metrics { display:grid;grid-template-columns:repeat(4,1fr); gap:1px;margin:20px 0 18px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--line); }.metric { padding:17px;background:var(--foam); }.metric strong { display:block;font:800 31px/.9 Fraunces,serif; }.metric span { display:block;margin-top:7px;color:var(--muted);font:500 10px DM Mono,monospace;text-transform:uppercase;letter-spacing:.08em; }
-    .accounts { display:grid;grid-template-columns:repeat(2,1fr);gap:16px; }.account { padding:21px; }.account-top { display:flex;justify-content:space-between;gap:12px; }.badge { padding:5px 8px;border-radius:99px;background:#dcefe9;color:#126359;font:500 10px DM Mono,monospace;text-transform:uppercase; }.account p { margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.55; }.account-stats { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px; }.account-stats div { padding:9px;background:#f1eee5;border-radius:11px; }.account-stats b { display:block;font:800 19px Fraunces,serif; }.account-stats span { font-size:10px;color:var(--muted); }
-    .slots { padding:22px; }.slot-grid { display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:15px; }.slot { padding:11px 8px;border-radius:12px;background:#eef1e7;text-align:center;color:#315652;font:500 11px DM Mono,monospace; }.slot.manga { border-top:3px solid var(--gold); }.slot.anime { border-top:3px solid var(--sea); }
-    .form { padding:22px; }.form label { display:block;margin:14px 0 6px;font:700 11px DM Mono,monospace;text-transform:uppercase;letter-spacing:.06em;color:#37534e; }.form input,.form select,.form textarea { width:100%;border:1px solid var(--line);border-radius:11px;background:#fffdf7;color:var(--ink);padding:11px 12px;outline:none; }.form textarea { min-height:128px;resize:vertical;line-height:1.5; }.form input:focus,.form textarea:focus,.form select:focus { border-color:var(--sea);box-shadow:0 0 0 3px rgba(0,127,122,.12); }.form .btn { margin-top:14px; }
-    .lock { padding:22px; }.lock input { width:100%;margin-top:12px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--foam); }.lock small { display:block;margin-top:9px;color:var(--muted);line-height:1.5; }.lock-state { display:inline-flex;gap:6px;align-items:center;margin-top:14px;color:#a24436;font:500 11px DM Mono,monospace; }.lock-state.open { color:#13715d; }.dot { width:7px;height:7px;border-radius:50%;background:currentColor; }
-    .list { padding:7px 14px 16px; }.row { display:grid;grid-template-columns:100px 1fr auto;gap:14px;align-items:start;padding:15px 8px;border-bottom:1px solid var(--line); }.row:last-child { border-bottom:0; }.mono { font:500 11px DM Mono,monospace;color:var(--muted); }.post-text { font-size:13px;line-height:1.55;white-space:pre-wrap; }.row-actions { display:flex;gap:7px; }.mini { padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--foam);font-size:11px;font-weight:800; }.mini.publish { color:#fff;background:var(--sea);border-color:var(--sea); }.mini.remove { color:#a33128; }.empty { padding:32px 20px;color:var(--muted);text-align:center;font-size:13px; }.plan { margin:15px 20px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fffdf7; }.plan-head { display:flex;align-items:start;justify-content:space-between;gap:12px; }.plan-posts { margin:12px 0 0;padding:0;list-style:none; }.plan-posts li { padding:9px 0;border-top:1px solid #e8e4d9;font-size:13px;line-height:1.45; }.plan-posts b { color:var(--sea);font:500 10px DM Mono,monospace; }.radar { margin-top:16px;padding:14px;border-radius:13px;background:#e5f2ed; }.radar h4 { margin:0 0 7px;font:800 14px Fraunces,serif; }.radar-item { padding:10px 0;border-top:1px solid rgba(0,76,80,.14);font-size:12px;line-height:1.45; }.radar-item:first-of-type { border-top:0; }.radar-item a { color:var(--deep);font-weight:800;text-decoration-thickness:1px; }.activity .row { grid-template-columns:104px 1fr; }.status-chip { display:inline-block;padding:4px 7px;border-radius:99px;background:#e6eee9;color:#32695a;font:500 10px DM Mono,monospace; }.status-chip.failed { background:#fae0dc;color:#9f3126; }.status-chip.removed { background:#edeae3;color:#67665f; }
-    .hidden { display:none!important; } @media (max-width:980px){.workspace{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:repeat(2,1fr)}} @media (max-width:660px){.shell{padding:13px}header{padding:27px 22px;min-height:230px}.header-meta{position:relative;right:auto;bottom:auto;margin-top:25px}.toolbar{display:grid}.toolbar .btn{width:100%}.accounts,.side{grid-template-columns:1fr}.slot-grid{grid-template-columns:repeat(3,1fr)}.row{grid-template-columns:1fr;gap:8px}.row-actions{grid-row:auto}.metrics{grid-template-columns:repeat(2,1fr)}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Line Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#000;--soft:#43474d;--desk:#dfe3e8;--paper:#fff;--manga:#f9bccb;--anime:#a9d6f5;--alert:#ffd60a;--line:2px solid var(--ink)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--ink);font:400 16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+a{color:inherit;font-weight:700;text-underline-offset:3px}
+h2{font-size:1.5rem;font-weight:800;line-height:1.2}
+:focus-visible{outline:3px solid #0050d8;outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:24px}
+.btn{border:var(--line);background:var(--paper);padding:8px 14px;font-weight:700;cursor:pointer;min-height:44px}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.main{background:var(--ink);color:var(--paper)}
+.btn.main:hover{background:var(--soft)}
+.btn:disabled{opacity:.45;cursor:default}
+.link{border:0;background:none;padding:6px 0;min-height:32px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link:hover{text-decoration-thickness:3px}
+.muted{color:var(--soft)}
+/* opening */
+#gate{min-height:100vh;display:grid;place-items:center;padding:24px}
+#gate form{width:min(440px,100%);background:var(--paper);border:4px solid var(--ink);padding:32px;display:grid;gap:14px}
+#gate h1{font-size:2.4rem;font-weight:900;font-stretch:75%;line-height:1}
+label{font-weight:700}
+input,select,textarea{width:100%;border:var(--line);background:var(--paper);padding:10px 12px;border-radius:0;min-height:44px}
+textarea{min-height:130px;resize:vertical;line-height:1.5}
+/* header */
+.bar{display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap}
+.bar strong{font-size:1.15rem;font-weight:900;font-stretch:80%;margin-right:auto}
+nav{display:flex;flex-wrap:wrap;gap:4px 20px}
+nav button{border:0;background:none;padding:10px 0;font-weight:700;cursor:pointer;border-bottom:4px solid transparent}
+nav button:hover{border-color:var(--soft)}
+nav button[aria-current]{border-color:var(--ink)}
+.lead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 40px;margin:36px 0 24px}
+.lead h1{font-size:clamp(2.2rem,6vw,4.2rem);font-weight:900;font-stretch:70%;line-height:.98;max-width:15ch;text-wrap:balance}
+.spend{min-width:210px}
+.meter{height:12px;border:var(--line);background:var(--paper);margin:6px 0}
+.meter i{display:block;height:100%;background:var(--ink)}
+#notice{padding:12px 16px;border:var(--line);background:var(--paper);margin-top:16px;font-weight:600}
+#notice.bad{background:var(--alert)}
+.issues{background:var(--alert);border:var(--line);padding:14px 18px;margin:0 0 24px;list-style:none;display:grid;gap:4px;font-weight:600}
+/* the page */
+.page{background:var(--paper);border:4px solid var(--ink);padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px;grid-auto-flow:dense}
+.page.solo{grid-template-columns:1fr}
+.solo .panel{min-height:0}
+#paused p{margin-top:16px}
+.title{border:0;padding:6px 4px 2px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px}
+.title h2{font-size:1.9rem;font-weight:900;font-stretch:75%}
+.panel{border:3px solid var(--ink);padding:14px 16px;min-height:158px;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-content:start}
+.col1{grid-column:1}.col2{grid-column:2}
+.panel.manga{background:var(--manga)}.panel.anime{background:var(--anime)}
+.panel time{font-size:2.3rem;font-weight:900;font-stretch:62%;line-height:1;font-variant-numeric:tabular-nums}
+.panel .state{font-weight:700;text-align:right;align-self:center}
+.panel .text,.panel .acts,.panel .err{grid-column:1/-1}
+.text{overflow-wrap:anywhere;white-space:pre-wrap;max-width:62ch}
+.panel.out{background:var(--ink);color:var(--paper)}
+.panel.next{border-width:8px;padding:9px 11px}
+.panel.failed{background:var(--alert)}
+.panel.empty{background:var(--paper) radial-gradient(#9aa3ad 1.3px,transparent 1.5px) 0 0/9px 9px}
+.panel.empty time,.panel.empty .state,.panel.empty .link{background:var(--paper);padding:2px 6px;justify-self:start}
+.panel.empty .state{justify-self:end}
+.acts{display:flex;flex-wrap:wrap;gap:2px 18px}
+.err{font-weight:600}
+/* lists */
+.view{padding-top:36px}
+.view>h2{margin-bottom:6px}
+.view>p{max-width:68ch;margin-bottom:20px}
+.entry{background:var(--paper);border:var(--line);border-left:14px solid var(--manga);padding:16px 18px;margin-bottom:12px;display:grid;gap:8px}
+.entry.anime{border-left-color:var(--anime)}
+.entry header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;font-weight:700}
+.entry ol{margin:0;padding:0;list-style:none}
+.entry li{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:8px 0;border-top:1px solid #b9bfc6}
+.entry li b{font-variant-numeric:tabular-nums}
+.none{background:var(--paper);border:var(--line);padding:28px}
+#write form{display:grid;gap:14px;max-width:640px;background:var(--paper);border:4px solid var(--ink);padding:24px}
+.count{display:flex;justify-content:space-between;gap:16px;font-weight:600}
+dialog{border:4px solid var(--ink);padding:26px;max-width:520px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin-bottom:12px}
+dialog .text{border-left:6px solid var(--ink);padding-left:14px;margin:0 0 14px}
+dialog menu{display:flex;justify-content:flex-end;gap:10px;margin:22px 0 0;padding:0}
+@media(max-width:760px){
+ .wrap{padding:16px}
+ .page{grid-template-columns:1fr;padding:10px;gap:10px}
+ .col1,.col2{grid-column:1}
+ .panel{min-height:0}
+ .lead{margin-top:24px}
+}
+</style>
 </head>
 <body>
-  <div class="shell">
-    <header>
-      <p class="eyebrow">One Piece X content operation</p><h1 class="title">Grand Line<br>Control.</h1>
-      <p class="subtitle">A single place to review the daily content brief, manage scheduled posts, and keep the manga and anime accounts moving without crossing spoiler lanes.</p>
-      <div class="header-meta"><span class="pulse"></span><span id="live-state">Loading live platform</span></div>
-    </header>
-    <div class="toolbar"><nav class="tabs" aria-label="Dashboard sections"><button class="tab active" data-tab="overview">Overview</button><button class="tab" data-tab="plans">Plan review</button><button class="tab" data-tab="queue">Publishing queue</button><button class="tab" data-tab="activity">Activity</button></nav><button id="refresh" class="btn">Refresh live data</button></div>
-    <div id="status" class="status info">Loading account data from the live platform...</div>
-    <main class="workspace">
-      <div class="main">
-        <section id="overview" class="section active">
-          <div class="metrics"><div class="metric"><strong id="metric-queued">-</strong><span>Queued now</span></div><div class="metric"><strong id="metric-published">-</strong><span>Published</span></div><div class="metric"><strong id="metric-plans">-</strong><span>Saved plans</span></div><div class="metric"><strong id="metric-failed">-</strong><span>Needs attention</span></div></div>
-          <div id="account-cards" class="accounts"></div>
-          <div class="panel slots"><h3>Daily posting rhythm <span class="badge">Europe/London</span></h3><div class="slot-grid" id="manga-slots"></div><div class="slot-grid" id="anime-slots"></div><p class="hint"><span class="badge">Gold</span> Account 1 manga: 08:30 - 20:30 &nbsp; <span class="badge">Teal</span> Account 2 anime: 09:30 - 21:30</p></div>
-        </section>
-        <section id="plans" class="section"><div class="panel"><div class="panel-head"><div><h2>Plan review</h2><p class="hint">Review a saved daily plan before adding its posts to the scheduled queue.</p></div><select id="plan-account"><option value="account1">Account 1 - Manga</option><option value="account2">Account 2 - Anime</option></select></div><div id="plan-list" class="list"></div></div></section>
-        <section id="queue" class="section"><div class="panel"><div class="panel-head"><div><h2>Publishing queue</h2><p class="hint">Scheduled plan posts publish automatically. Use manual publish only when you explicitly approve a queued post.</p></div><select id="queue-account"><option value="account1">Account 1 - Manga</option><option value="account2">Account 2 - Anime</option></select></div><div id="queue-list" class="list"></div></div></section>
-        <section id="activity" class="section"><div class="panel activity"><div class="panel-head"><div><h2>Activity log</h2><p class="hint">Published, failed, and removed post records.</p></div><select id="activity-account"><option value="account1">Account 1 - Manga</option><option value="account2">Account 2 - Anime</option></select></div><div id="activity-list" class="list"></div></div></section>
-      </div>
-      <aside class="side">
-        <div class="panel lock"><h3>Protected actions</h3><p class="hint">Paste the automation API key only when you need to queue, publish, or remove a post. It remains only in this browser tab and is never saved.</p><input id="api-key" type="password" placeholder="Automation API key" autocomplete="off"><div id="key-state" class="lock-state"><span class="dot"></span><span>Locked</span></div></div>
-        <div class="panel form"><h3>Manual draft</h3><p class="hint">Queue a one-off post. Keep manga spoilers on Account 1.</p><label for="draft-account">Account</label><select id="draft-account"><option value="account1">Account 1 - Manga</option><option value="account2">Account 2 - Anime</option></select><label for="draft-text">Post copy</label><textarea id="draft-text" maxlength="280" placeholder="Write a post-ready hook..."></textarea><label for="draft-media">Image attachment</label><input id="draft-media" type="file" accept="image/jpeg,image/png,image/webp"><p id="media-status" class="hint">Optional: JPEG, PNG, or WebP up to 5 MB.</p><button id="queue-draft" class="btn primary">Add to queue</button></div>
-      </aside>
-    </main>
+<div id="gate">
+  <form>
+    <h1>Grand Line Control</h1>
+    <p>Enter your automation key to see and manage your posts.</p>
+    <label for="key">Automation key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button class="btn main">Open dashboard</button>
+    <p id="gate-error" role="alert"></p>
+    <p class="muted">The key stays in this tab. You will need it again after a reload.</p>
+  </form>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <div class="bar">
+    <strong>Grand Line Control</strong>
+    <nav aria-label="Sections">
+      <button data-view="today">Today</button>
+      <button data-view="write">Write</button>
+      <button data-view="drafts">Drafts</button>
+      <button data-view="plans">Plans</button>
+      <button data-view="history">History</button>
+    </nav>
+    <button id="refresh" class="btn">Refresh</button>
   </div>
-  <script>
-    const state={summary:null,plans:{},queue:{},activity:{},apiKey:"",draftMedia:null};
-    const $=s=>document.querySelector(s); const escape=v=>{const e=document.createElement('div');e.textContent=String(v??'');return e.innerHTML};
-    function setStatus(message,type='info'){const el=$('#status');el.className=`status ${type}`;el.textContent=message}
-    function keyHeaders(){return state.apiKey?{'Content-Type':'application/json','X-Automation-Key':state.apiKey}:{'Content-Type':'application/json'}}
-    async function read(path){const r=await fetch(path);const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||`Request failed (${r.status})`);return data}
-    async function write(path,body){if(!state.apiKey)throw new Error('Unlock protected actions with the automation API key first.');const r=await fetch(path,{method:'POST',headers:keyHeaders(),body:JSON.stringify(body)});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||data.status||`Request failed (${r.status})`);return data}
-    const slots={account1:['08:30','11:30','14:30','17:30','20:30'],account2:['09:30','12:30','15:30','18:30','21:30']};
-    function renderSlots(){for(const [account,target] of [['account1','#manga-slots'],['account2','#anime-slots']])$(target).innerHTML=slots[account].map(s=>`<div class="slot ${account==='account1'?'manga':'anime'}">${s}</div>`).join('')}
-    function accounts(){return state.summary?.accounts||[]}
-    function accountLabel(id){return id==='account1'?'Manga account':'Anime account'}
-    function renderOverview(){const list=accounts();const total=k=>list.reduce((n,a)=>n+Number(a[k]||0),0);$('#metric-queued').textContent=total('queued');$('#metric-published').textContent=total('published');$('#metric-plans').textContent=total('saved_plans');$('#metric-failed').textContent=total('failed');$('#account-cards').innerHTML=list.map(a=>`<article class="panel account"><div class="account-top"><div><span class="badge">${escape(accountLabel(a.account_id))}</span><h3 style="margin-top:10px">${escape(a.account_id)}</h3></div><span class="badge">Connected</span></div><p>${a.account_id==='account1'?'Manga-first: chapter discussion, theories, and clearly labelled spoiler conversation.':'Anime-safe: episode reactions, previews, and adaptation discussion without manga leakage.'}</p><div class="account-stats"><div><b>${a.queued||0}</b><span>queued</span></div><div><b>${a.published||0}</b><span>published</span></div><div><b>${a.failed||0}</b><span>failed</span></div></div></article>`).join('')||'<div class="empty">No connected accounts found.</div>'}
-    function sourceUrl(value){try{const url=new URL(value);return url.protocol==='https:'?url.href:''}catch{return ''}}
-    function renderRadar(items){if(!items?.length)return '';return `<section class="radar"><h4>World Radar</h4>${items.map(item=>{const url=sourceUrl(item.source_url);return `<div class="radar-item"><span class="badge">${escape(item.category||'signal')}</span> <b>${escape(item.title||'')}</b><br>${escape(item.why_now||'')}${url?` <a href="${escape(url)}" target="_blank" rel="noopener">Source</a>`:''}</div>`}).join('')}</section>`}
-    function renderPlans(){const id=$('#plan-account').value;const items=state.plans[id]?.items||[];$('#plan-list').innerHTML=items.length?items.map(p=>`<article class="plan"><div class="plan-head"><div><span class="badge">${escape(p.plan_date||'Undated')}</span><h3 style="margin-top:8px">${escape(p.plan_id||'Saved plan')}</h3><p class="hint">${escape(p.notes||'No plan notes')}</p></div><button class="btn primary queue-plan" data-account="${escape(id)}" data-id="${escape(p.plan_id||'')}" data-sk="${escape(p.SK||'')}">Queue plan</button></div>${renderRadar(p.world_radar)}<ol class="plan-posts">${(p.posts||[]).map(x=>`<li><b>${escape(x.slot||'--:--')} / ${escape(x.type||'post')}</b><br>${escape(x.text||'')}</li>`).join('')}</ol></article>`).join(''):'<div class="empty">No saved plans for this account yet. The daily growth automation will create one before it queues posts.</div>';document.querySelectorAll('.queue-plan').forEach(b=>b.onclick=()=>queuePlan(b))}
-    function renderQueue(){const id=$('#queue-account').value;const items=state.queue[id]?.items||[];$('#queue-list').innerHTML=items.length?items.map(p=>`<article class="row"><div class="mono">${escape(p.scheduled_for||p.queued_at||'Unscheduled')}<br>${escape(p.slot||'manual')}</div><div class="post-text">${escape(p.text||'')}</div><div class="row-actions"><button class="mini publish" data-publish="${escape(p.post_id)}">Publish now</button><button class="mini remove" data-remove="${escape(p.post_id)}">Remove</button></div></article>`).join(''):'<div class="empty">The queue is clear for this account.</div>';document.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>publishPost(id,b.dataset.publish));document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>removePost(id,b.dataset.remove))}
-    function renderActivity(){const id=$('#activity-account').value;const items=state.activity[id]?.items||[];$('#activity-list').innerHTML=items.length?items.map(p=>`<article class="row"><div><span class="status-chip ${escape(p.status||'')}">${escape(p.status||'unknown')}</span><div class="mono" style="margin-top:8px">${escape(p.published_at||p.removed_at||p.last_attempt_at||p.queued_at||'')}</div></div><div class="post-text">${escape(p.text||'')} ${p.error?`<p class="hint">${escape(p.error)}</p>`:''}</div></article>`).join(''):'<div class="empty">No publish activity recorded yet.</div>'}
-    async function refresh(){try{setStatus('Refreshing live platform data...');const [summary,...all]=await Promise.all(['/x/summary','account1','account2'].map((x,i)=>i?Promise.all([read(`/x/plans?account_id=${x}`),read(`/x/queue?account_id=${x}`),read(`/x/activity?account_id=${x}`)]):read(x)));state.summary=summary;[['account1',all[0]],['account2',all[1]]].forEach(([id,data])=>{state.plans[id]=data[0];state.queue[id]=data[1];state.activity[id]=data[2]});renderOverview();renderPlans();renderQueue();renderActivity();$('#live-state').textContent='Live platform connected';setStatus('Live data is current. Scheduled posts are handled by AWS Scheduler.','info')}catch(e){$('#live-state').textContent='Platform request failed';setStatus(e.message,'error')}}
-    async function action(run,success){try{await run();setStatus(success,'info');await refresh()}catch(e){setStatus(e.message,'error')}}
-    function queuePlan(b){action(()=>write('/x/plan/queue',{account_id:b.dataset.account,plan_id:b.dataset.id,plan_sk:b.dataset.sk}),'Plan queued successfully.')}
-    function publishPost(account_id,post_id){if(!confirm('Publish this queued post immediately?'))return;action(()=>write('/x/queue/publish',{account_id,post_id,approved:true}),'Post sent for publishing.')}
-    function removePost(account_id,post_id){if(!confirm('Remove this queued post?'))return;action(()=>write('/x/queue/remove',{account_id,post_id}),'Post removed from queue.')}
-    $('#draft-media').onchange=async e=>{const file=e.target.files[0];state.draftMedia=null;if(!file)return; if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){e.target.value='';return setStatus('Choose a JPEG, PNG, or WebP image no larger than 5 MB.','error')}try{setStatus('Preparing secure image upload...');const signed=await write('/x/media/presign',{file_name:file.name,content_type:file.type});const put=await fetch(signed.upload_url,{method:'PUT',headers:{'Content-Type':file.type},body:file});if(!put.ok)throw new Error('Image upload to private storage failed.');state.draftMedia={media_key:signed.media_key,media_type:file.type};$('#media-status').textContent=`Image ready: ${file.name}`;setStatus('Image is attached to this draft.','info')}catch(err){e.target.value='';setStatus(err.message,'error')}};
-    $('#queue-draft').onclick=()=>{const text=$('#draft-text').value.trim();if(!text)return setStatus('Write the post copy before adding it to the queue.','error');action(async()=>{await write('/x/post',{account_id:$('#draft-account').value,text,queue_only:true,reason:'dashboard_manual_draft',...(state.draftMedia||{})});$('#draft-text').value='';$('#draft-media').value='';state.draftMedia=null;$('#media-status').textContent='Optional: JPEG, PNG, or WebP up to 5 MB.'},'Manual draft added to the queue.')};
-    $('#api-key').oninput=e=>{state.apiKey=e.target.value.trim();const open=Boolean(state.apiKey);$('#key-state').className=`lock-state ${open?'open':''}`;$('#key-state').innerHTML=`<span class="dot"></span><span>${open?'Unlocked for this tab':'Locked'}</span>`};
-    $('#refresh').onclick=refresh;[['plan-account',renderPlans],['queue-account',renderQueue],['activity-account',renderActivity]].forEach(([id,fn])=>$(id).onchange=fn);document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.tab).classList.add('active')});renderSlots();refresh();
-  </script>
+  <p id="notice" role="status" hidden></p>
+
+  <main>
+    <section id="today">
+      <div class="lead"><h1 id="headline"></h1><div id="spend" class="spend"></div></div>
+      <ul id="issues" class="issues" hidden></ul>
+      <div id="page" class="page"></div>
+      <div id="paused"></div>
+    </section>
+
+    <section id="write" class="view" hidden>
+      <h2>Write a post</h2>
+      <p>It is saved as a draft. Nothing goes to X until you publish it.</p>
+      <form>
+        <div><label for="write-account">Account</label>
+          <select id="write-account"><option value="account1">Manga</option><option value="account2">Anime</option></select></div>
+        <div><label for="write-text">Post</label><textarea id="write-text" maxlength="280" required></textarea>
+          <div class="count"><span id="write-cost"></span><span id="write-count"></span></div></div>
+        <div><label for="write-image">Picture (optional)</label>
+          <input id="write-image" type="file" accept="image/jpeg,image/png,image/webp">
+          <p class="muted">JPEG, PNG or WebP, up to 5 MB. Use only pictures you made or have permission to use.</p></div>
+        <button class="btn main">Save draft</button>
+      </form>
+    </section>
+
+    <section id="drafts" class="view" hidden>
+      <h2>Drafts</h2><p>These posts only go out when you publish them. That includes scheduled posts that are more than 24 hours late.</p>
+      <div data-list></div>
+    </section>
+    <section id="plans" class="view" hidden>
+      <h2>Plans</h2><p>Approving a plan schedules every post in it.</p><div data-list></div>
+    </section>
+    <section id="history" class="view" hidden>
+      <h2>History</h2><p>The latest 50 posts that were published, failed or removed.</p><div data-list></div>
+    </section>
+  </main>
+</div>
+
+<input id="attach" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<dialog id="confirm"><form method="dialog"><h2></h2><p class="text"></p><p class="detail"></p>
+  <menu><button class="btn" value="no">Cancel</button><button class="btn main" value="yes"></button></menu></form></dialog>
+
+<script>
+const ACCOUNTS = {
+  account1: { name: 'Manga', style: 'manga' },
+  account2: { name: 'Anime', style: 'anime' },
+};
+const IDS = Object.keys(ACCOUNTS);
+const DAY = 24 * 60 * 60 * 1000;
+const LINK = /https?:\/\/|\b[a-z0-9-]+\.[a-z]{2,}\b/i;
+const state = { key: '', summary: null, posts: [], plans: [], attachTo: null };
+const byId = id => document.getElementById(id);
+
+// Builds elements from text, so post content can never run as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(child => child !== null && child !== undefined && child !== false));
+  return node;
+}
+const button = (label, run, className = 'link') => el('button', { type: 'button', className, onclick: run }, label);
+
+function london(value, options) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...options }).format(value);
+}
+const dateKey = value => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+  return parts.format(value);
+};
+const clock = () => london(new Date(), { hour: '2-digit', minute: '2-digit', hour12: false });
+const when = value => value ? london(new Date(value), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : 'No date';
+const cost = text => LINK.test(text) ? '$0.20, because it has a link' : '$0.015';
+
+async function api(path, body) {
+  const result = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'X-Automation-Key': state.key, ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+  });
+  const data = await result.json().catch(() => ({}));
+  if (!result.ok) throw new Error(data.error || `The request failed (${result.status}).`);
+  return data;
+}
+
+function notify(message, bad = false) {
+  const notice = byId('notice');
+  notice.textContent = message;
+  notice.className = bad ? 'bad' : '';
+  notice.hidden = !message;
+}
+
+async function run(task, done) {
+  try {
+    const message = await task();
+    await load();
+    notify(message || done);
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
+
+async function load() {
+  const [summary, ...accounts] = await Promise.all([
+    api('/x/summary'),
+    ...IDS.map(id => Promise.all(['queue', 'activity', 'plans'].map(name => api(`/x/${name}?account_id=${id}`)))),
+  ]);
+  state.summary = summary;
+  state.posts = accounts.flatMap(([queue, activity]) => [...queue.items, ...activity.items]);
+  state.plans = accounts.flatMap(([, , plans]) => plans.items);
+  render();
+}
+
+const age = post => Date.now() - Date.parse(post.scheduled_for);
+const isApproved = post => post.auto_approved === true && post.publish_mode === 'scheduled' && post.scheduled_for;
+const isDraft = post => post.status === 'queued' && (!isApproved(post) || age(post) > DAY);
+const willRetry = post => post.status === 'failed' && post.retryable === true && post.retry_count < 3 && isApproved(post) && age(post) <= DAY;
+
+function slotFor(id, slot, today) {
+  const order = ['published', 'queued', 'failed'];
+  const post = state.posts
+    .filter(item => item.account_id === id && item.slot === slot && order.includes(item.status))
+    .filter(item => item.scheduled_for && dateKey(new Date(item.scheduled_for)) === today)
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))[0];
+  if (post) return { id, slot, post, kind: post.status };
+  const plan = planFor(id, today);
+  const planned = plan?.posts.find(item => item.slot === slot);
+  return planned ? { id, slot, planned, kind: 'planned' } : { id, slot, kind: 'empty' };
+}
+const accountFor = id => state.summary.accounts.find(item => item.account_id === id);
+const planFor = (id, day) => state.plans
+  .filter(plan => plan.account_id === id && plan.plan_date === day)
+  .sort((a, b) => b.saved_at.localeCompare(a.saved_at))[0];
+
+function renderToday() {
+  const today = dateKey(new Date());
+  const now = clock();
+  const active = IDS.filter(id => !accountFor(id).paused);
+  const slots = active.flatMap(id => accountFor(id).slots.map(slot => slotFor(id, slot, today)))
+    .sort((a, b) => a.slot.localeCompare(b.slot));
+  const published = slots.filter(item => item.kind === 'published').length;
+  const next = slots.find(item => item.kind === 'queued' && item.slot > now);
+
+  byId('headline').textContent = active.length ? `${published} of ${slots.length} posts are out today.` : 'Scheduled posting is paused.';
+  const { spent_usd: spent, limit_usd: limit } = state.summary.spend;
+  byId('spend').replaceChildren(
+    el('b', {}, `$${spent.toFixed(2)} of $${limit.toFixed(2)} spent today`),
+    el('div', { className: 'meter' }, el('i', { style: `width:${limit ? Math.min(100, spent / limit * 100) : 100}%` })),
+    el('span', {}, next ? `Next: ${ACCOUNTS[next.id].name} at ${next.slot}` : 'Nothing else is scheduled today'),
+  );
+
+  const issues = active.flatMap(id => {
+    const { name } = ACCOUNTS[id];
+    const account = accountFor(id);
+    const own = slots.filter(item => item.id === id);
+    const failed = own.filter(item => item.kind === 'failed').length;
+    return [
+      !account.connected_at && `${name}: no X account is connected.`,
+      own.some(item => item.kind === 'planned') && `${name}: today's plan is waiting for your approval.`,
+      own.every(item => item.kind === 'empty') && `${name}: there is no plan for today.`,
+      failed > 0 && `${name}: ${failed} ${failed === 1 ? 'post' : 'posts'} failed today.`,
+    ].filter(Boolean);
+  });
+  if (limit === 0) issues.unshift('Publishing is paused because the daily limit is $0.');
+  byId('issues').hidden = !issues.length;
+  byId('issues').replaceChildren(...issues.map(text => el('li', {}, text)));
+
+  const titles = active.map((id, index) => {
+    const account = accountFor(id);
+    const plan = planFor(id, today);
+    const waiting = slots.some(item => item.id === id && item.kind === 'planned');
+    return el('div', { className: `title col${index + 1}` },
+      el('h2', {}, ACCOUNTS[id].name),
+      el('div', { className: 'acts' },
+        waiting && button("Approve today's plan", () => approve(plan)),
+        button(account.connected_at ? 'Reconnect X' : 'Connect X', () => connect(id))));
+  });
+  // Panels are in time order, which is also the reading order on a phone.
+  byId('page').className = `page ${active.length === 1 ? 'solo' : ''}`;
+  byId('page').hidden = !active.length;
+  byId('page').replaceChildren(...titles, ...slots.map(item => panel(item, item === next, now, active.indexOf(item.id) + 1)));
+  byId('paused').replaceChildren(...IDS.filter(id => accountFor(id).paused).map(id => el('p', {},
+    el('b', {}, `${ACCOUNTS[id].name} is paused.`), ' Nothing goes out on schedule. You can still publish its drafts yourself. ',
+    button(accountFor(id).connected_at ? 'Reconnect X' : 'Connect X', () => connect(id)))));
+}
+
+function panel({ id, slot, post, planned, kind }, isNext, now, column) {
+  const { name, style } = ACCOUNTS[id];
+  const label = {
+    published: 'Published',
+    queued: slot <= now ? 'Late, sends at the next time' : isNext ? 'Next' : 'Scheduled',
+    failed: post && willRetry(post) ? 'Failed, will try again' : 'Failed',
+    planned: 'Needs approval',
+    empty: 'Empty',
+  }[kind];
+  const extra = { published: 'out', failed: 'failed', empty: 'empty' }[kind] || '';
+  return el('article', { className: `panel ${style} col${column} ${extra} ${isNext ? 'next' : ''}` },
+    el('time', {}, slot),
+    el('span', { className: 'state' }, `${name}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`),
+    kind === 'empty'
+      ? button('Write a post', () => { byId('write-account').value = id; show('write'); })
+      : el('p', { className: 'text' }, (post || planned).text),
+    kind === 'failed' && el('p', { className: 'err' }, reason(post.last_error)),
+    post && kind !== 'published' && postActions(post));
+}
+
+function reason(error = '') {
+  if (error.includes(': 402')) return 'Your X API credits have run out. Add credits in the X developer console.';
+  if (error.includes('refresh failed') || error.includes(': 401')) return 'X no longer accepts this login. Select Reconnect X.';
+  if (error.includes(': 403')) return 'X refused this post. Check its wording, or select Reconnect X if the app lost permission.';
+  if (error.includes(': 429')) return 'X is limiting how often this account can post.';
+  if (error.includes('timed out')) return 'X did not answer. Check your profile before you publish this again.';
+  return error || 'No reason was recorded.';
+}
+
+const postActions = post => el('div', { className: 'acts' },
+  button('Publish now', () => publish(post)),
+  post.status === 'queued' && button(post.media_key ? 'Change picture' : 'Add picture', () => {
+    state.attachTo = post;
+    byId('attach').value = '';
+    byId('attach').click();
+  }),
+  button('Remove', () => remove(post)));
+
+function list(view, items, empty) {
+  byId(view).querySelector('[data-list]').replaceChildren(...(items.length ? items : [el('p', { className: 'none' }, empty)]));
+}
+const entry = (id, left, right, ...body) => el('article', { className: `entry ${ACCOUNTS[id].style}` },
+  el('header', {}, el('span', {}, `${ACCOUNTS[id].name}: ${left}`), el('span', { className: 'muted' }, right)), ...body);
+const words = text => el('p', { className: 'text' }, text);
+
+function render() {
+  renderToday();
+  const sortBy = (items, ...fields) => {
+    const key = item => fields.map(field => item[field]).find(Boolean) || '';
+    return [...items].sort((a, b) => key(b).localeCompare(key(a)));
+  };
+  list('drafts', sortBy(state.posts.filter(isDraft), 'queued_at').map(post =>
+    entry(post.account_id, isApproved(post) ? 'missed its time' : 'draft', when(post.scheduled_for || post.queued_at), words(post.text), postActions(post))),
+  'No drafts. Select Write to start one.');
+  list('plans', sortBy(state.plans, 'plan_date').map(plan => {
+    const queued = state.posts.some(post => post.source_plan_id === plan.plan_id);
+    return entry(plan.account_id, plan.plan_date, queued ? 'Approved' : 'Not approved',
+      plan.notes && words(plan.notes),
+      el('ol', {}, ...plan.posts.map(post => el('li', {}, el('b', {}, post.slot), words(post.text)))),
+      ...(plan.world_radar || []).map(source),
+      !queued && plan.plan_date >= dateKey(new Date()) && el('div', {}, button('Approve plan', () => approve(plan), 'btn main')));
+  }), 'No plans yet. They appear here once the daily research has run.');
+  const done = state.posts.filter(post => post.status !== 'queued');
+  list('history', sortBy(done, 'published_at', 'removed_at', 'last_attempt_at', 'queued_at').slice(0, 50).map(post =>
+    entry(post.account_id, post.status, when(post.published_at || post.removed_at || post.last_attempt_at), words(post.text),
+      post.status === 'failed' && el('p', { className: 'err' }, reason(post.last_error)),
+      post.status === 'failed' && postActions(post),
+      /^\d+$/.test(post.tweet_id || '') && el('div', {}, el('a', { href: `https://x.com/i/status/${post.tweet_id}`, target: '_blank', rel: 'noopener' }, 'View on X')))),
+  'Nothing has been published yet.');
+}
+
+function source(item) {
+  let url = '';
+  try { url = new URL(item.source_url); } catch { /* Show the item without a link. */ }
+  return el('p', {}, el('b', {}, item.title), ` ${item.why_now} `,
+    url.protocol === 'https:' && el('a', { href: url.href, target: '_blank', rel: 'noopener' }, `Read it on ${url.hostname}`));
+}
+
+function ask({ title, text = '', detail, action }) {
+  const dialog = byId('confirm');
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('.text').textContent = text;
+  dialog.querySelector('.text').hidden = !text;
+  dialog.querySelector('.detail').textContent = detail;
+  dialog.querySelector('[value=yes]').textContent = action;
+  dialog.returnValue = 'no';
+  dialog.showModal();
+  return new Promise(resolve => { dialog.onclose = () => resolve(dialog.returnValue === 'yes'); });
+}
+
+async function publish(post) {
+  const name = ACCOUNTS[post.account_id].name;
+  if (!await ask({ title: `Publish to the ${name} account?`, text: post.text, detail: `This costs ${cost(post.text)}. It goes out straight away.`, action: 'Publish now' })) return;
+  run(async () => {
+    const result = await api('/x/queue/publish', { account_id: post.account_id, post_id: post.post_id, approved: true });
+    if (result.status === 'published') return 'Published.';
+    if (result.status === 'daily_limit_reached') throw new Error("Not published. Today's spending limit has been reached.");
+    if (result.status === 'retry_blocked') throw new Error(`Not published. ${result.detail}.`);
+    if (result.status === 'duplicate_blocked') throw new Error('Not published. The same words have already gone out on this account.');
+    await load();
+    throw new Error(`Not published. ${reason(result.error)}`);
+  });
+}
+async function remove(post) {
+  if (!await ask({ title: 'Remove this post?', text: post.text, detail: 'It will not be published. You can still find it in History.', action: 'Remove' })) return;
+  run(() => api('/x/queue/remove', { account_id: post.account_id, post_id: post.post_id }).then(() => 'Removed.'));
+}
+async function approve(plan) {
+  const name = ACCOUNTS[plan.account_id].name;
+  if (!await ask({ title: `Approve this ${name} plan?`, detail: `${plan.posts.length} posts for ${plan.plan_date} will publish automatically at their times.`, action: 'Approve plan' })) return;
+  run(() => api('/x/plan/queue', { account_id: plan.account_id, plan_id: plan.plan_id, plan_sk: plan.SK }).then(result => `Approved. ${result.queued_count} posts scheduled.`));
+}
+async function connect(id) {
+  if (!await ask({ title: `Connect the ${ACCOUNTS[id].name} account?`, detail: 'First sign in to the right account at x.com in this browser. It replaces any account connected here.', action: 'Continue to X' })) return;
+  try { location.href = (await api('/oauth/x/start', { account_id: id })).authorize_url; } catch (error) { notify(error.message, true); }
+}
+
+async function upload(file) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    throw new Error('Choose a JPEG, PNG or WebP picture up to 5 MB.');
+  }
+  const signed = await api('/x/media/presign', { file_name: file.name, content_type: file.type });
+  const sent = await fetch(signed.upload_url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+  if (!sent.ok) throw new Error('The picture could not be uploaded. Try again.');
+  return { media_key: signed.media_key, media_type: file.type };
+}
+
+function show(view) {
+  document.querySelectorAll('main > section').forEach(section => { section.hidden = section.id !== view; });
+  document.querySelectorAll('nav button').forEach(item => {
+    if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  notify('');
+}
+function count() {
+  const text = byId('write-text').value;
+  byId('write-count').textContent = `${280 - text.length} characters left`;
+  byId('write-cost').textContent = text ? `Costs ${cost(text)}` : '';
+}
+
+document.querySelectorAll('nav button').forEach(item => { item.onclick = () => show(item.dataset.view); });
+byId('refresh').onclick = () => run(async () => {}, 'Up to date.');
+byId('write-text').oninput = count;
+byId('attach').onchange = event => {
+  const [file] = event.target.files;
+  const post = state.attachTo;
+  if (file && post) run(async () => {
+    await api('/x/queue/media', { account_id: post.account_id, post_id: post.post_id, ...await upload(file) });
+    return 'Picture added. The post keeps its time.';
+  });
+};
+document.querySelector('#write form').onsubmit = event => {
+  event.preventDefault();
+  const form = event.target;
+  run(async () => {
+    const [file] = byId('write-image').files;
+    const result = await api('/x/post', {
+      account_id: byId('write-account').value, text: byId('write-text').value.trim(), queue_only: true, ...(file && await upload(file)),
+    });
+    if (result.status === 'duplicate_skipped') throw new Error('Not saved. This account already has a post with the same words.');
+    byId('write-text').value = '';
+    byId('write-image').value = '';
+    count();
+    show('drafts');
+    return 'Draft saved.';
+  });
+};
+document.querySelector('#gate form').onsubmit = async event => {
+  event.preventDefault();
+  state.key = byId('key').value.trim();
+  byId('gate-error').textContent = 'Opening…';
+  try {
+    await load();
+    byId('gate').hidden = true;
+    byId('app').hidden = false;
+    show('today');
+  } catch (error) {
+    byId('gate-error').textContent = error.message;
+  }
+};
+count();
+</script>
 </body>
 </html>

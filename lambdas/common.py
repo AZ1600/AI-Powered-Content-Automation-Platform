@@ -19,11 +19,24 @@ except ImportError:  # pragma: no cover
     boto3 = None
 
 
+# Daily posting times in Europe/London. The schedules in templates/template.yaml must match.
+ACCOUNT_SLOTS = {
+    "account1": ["08:30", "11:30", "14:30", "17:30", "20:30"],
+    "account2": ["12:30", "18:30", "21:30"],
+}
+ACCOUNT_IDS = tuple(ACCOUNT_SLOTS)
+
+
 def env(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required environment variable: {name}")
     return value
+
+
+def is_paused(account_id: str) -> bool:
+    """A paused account publishes nothing on schedule. Manual publishing still works."""
+    return account_id in os.environ.get("PAUSED_ACCOUNTS", "").split(",")
 
 
 def utc_now() -> str:
@@ -70,14 +83,6 @@ def html_response(status_code: int, body: str) -> dict[str, Any]:
     }
 
 
-def redirect(location: str) -> dict[str, Any]:
-    return {
-        "statusCode": 302,
-        "headers": {"Location": location},
-        "body": "",
-    }
-
-
 def random_token(size: int = 32) -> str:
     return secrets.token_urlsafe(size)
 
@@ -94,7 +99,7 @@ def build_authorize_url(state: str, code_challenge: str) -> str:
         "response_type": "code",
         "client_id": env("X_CLIENT_ID"),
         "redirect_uri": f"{env('OAUTH_CALLBACK_BASE_URL').rstrip('/')}/oauth/x/callback",
-        "scope": os.environ.get("X_OAUTH_SCOPE", "tweet.read tweet.write users.read offline.access"),
+        "scope": os.environ.get("X_OAUTH_SCOPE", "tweet.read tweet.write media.write users.read offline.access"),
         "state": state,
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",

@@ -80,12 +80,17 @@ def _save_connected_account(account_id: str, token_payload: dict) -> None:
         client.put_secret_value(SecretId=token_secret_name, SecretString=payload)
 
 
-def _get_state_item(state: str):
+def _take_state_item(state: str):
+    """Read and delete the state so that a callback link works only once."""
     table = _table("X_STATE_TABLE_NAME")
     if table is None:
         raise RuntimeError("DynamoDB unavailable")
-    result = table.get_item(Key={"PK": f"STATE#{state}", "SK": "X"})
-    return result.get("Item")
+    result = table.delete_item(Key={"PK": f"STATE#{state}", "SK": "X"}, ReturnValues="ALL_OLD")
+    item = result.get("Attributes")
+    # DynamoDB can take days to remove expired items, so check the time here too.
+    if not item or int(item["expires_at"]) < datetime.now(timezone.utc).timestamp():
+        return None
+    return item
 
 
 def _token_request_variants(code: str, redirect_uri: str, verifier: str) -> list[tuple[dict, dict]]:
@@ -157,7 +162,7 @@ def lambda_handler(event, _context):
     if not state or not code:
         return response(400, {"provider": "x", "error": "Missing code or state"})
 
-    state_item = _get_state_item(state)
+    state_item = _take_state_item(state)
     if not state_item:
         return response(400, {"provider": "x", "error": "Unknown or expired state"})
 
